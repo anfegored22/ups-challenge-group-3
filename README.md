@@ -64,10 +64,10 @@ python -m ups_challenge.examples.main
 
 ### Running Wav2Vec2 Pretraining
 
-From the project root:
+From the project root (using `uv` + `.env`):
 
 ```bash
-python -m ups_challenge.examples.contrastive_training \
+uv run --env-file .env python -m ups_challenge.examples.contrastive_training \
   --objective contrastive \
   --batch_size 4 \
   --num_epochs 1 \
@@ -81,7 +81,7 @@ export MLFLOW_URI="https://your-mlflow-host"
 export MLFLOW_TRACKING_USERNAME="your_username"
 export MLFLOW_TRACKING_PASSWORD="your_password"
 
-python -m ups_challenge.examples.contrastive_training \
+uv run --env-file .env python -m ups_challenge.examples.contrastive_training \
   --objective contrastive \
   --batch_size 4 \
   --num_epochs 1 \

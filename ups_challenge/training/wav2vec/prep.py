@@ -31,7 +31,7 @@ def build_pretraining_labels(
         shape=(batch_size, feature_sequence_length),
         mask_prob=mask_time_prob,
         mask_length=mask_time_length,
-        attention_mask=feature_attention_mask.cpu().numpy(),
+        attention_mask=feature_attention_mask,
         min_masks=1,
     )
     sampled_negative_indices = _sample_negative_indices(
