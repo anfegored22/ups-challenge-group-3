@@ -11,7 +11,7 @@ from .urls import build_urls
 def decode_and_normalize(
     sample,
     target_sr=16000,
-    chunk_sec=10.0,
+    chunk_sec=8.192,
     max_chunks_per_example=16,
     shuffle_chunks=False,
 ):
@@ -28,6 +28,7 @@ def decode_and_normalize(
     Any samples that fail to decode are logged and skipped.
     """
     mp3_bytes, _, _ = sample
+    # 8.192s at 16kHz gives 131072 samples (2^17), so T is power-of-two.
     chunk_samples = int(chunk_sec * target_sr)
 
     output_chunks = []
@@ -36,16 +37,25 @@ def decode_and_normalize(
 
     duration = decoder.metadata.duration_seconds_from_header
 
-    # ---- 2) If short file, stream entire audio ----
-    if duration <= chunk_sec:
-        samples = decoder.get_samples_played_in_range(0.0, duration)
-        chunk = samples.data
-        chunk = chunk.squeeze(0)
+    # Decode once, then slice many chunks from memory; this avoids repeatedly
+    # paying MP3 decode cost for each get_samples_played_in_range call.
+    samples = decoder.get_samples_played_in_range(0.0, duration)
+    waveform = samples.data.squeeze(0)
 
-        # pad to exact chunk length
+    def extract_chunk(start_sec):
+        start_idx = int(start_sec * target_sr)
+        end_idx = start_idx + chunk_samples
+        chunk = waveform[start_idx:end_idx]
+
         if chunk.shape[-1] < chunk_samples:
             pad = chunk_samples - chunk.shape[-1]
             chunk = torch.nn.functional.pad(chunk, (0, pad))
+
+        return chunk
+
+    # ---- 2) If short file, take a single chunk from start ----
+    if duration <= chunk_sec:
+        chunk = extract_chunk(0.0)
 
         output_chunks.append(chunk)
         batch_wave = torch.stack(output_chunks)
@@ -63,20 +73,9 @@ def decode_and_normalize(
         random.uniform(0.0, max_start_sec) for _ in range(max_chunks_per_example)
     ]
 
-    # ---- 4) Stream each chunk ----
+    # ---- 4) Slice each chunk from decoded waveform ----
     for start_sec in start_times:
-        end_sec = start_sec + chunk_sec
-
-        samples = decoder.get_samples_played_in_range(start_sec, end_sec)
-
-        chunk = samples.data
-        chunk = chunk.squeeze(0)
-        # Pad end-of-file short outputs
-        if chunk.shape[-1] < chunk_samples:
-            pad = chunk_samples - chunk.shape[-1]
-            chunk = torch.nn.functional.pad(chunk, (0, pad))
-
-        output_chunks.append(chunk)
+        output_chunks.append(extract_chunk(start_sec))
 
     # ---- 5) Shuffle chunks across examples ----
     if shuffle_chunks:

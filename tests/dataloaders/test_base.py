@@ -232,6 +232,39 @@ def test_decode_and_normalize_long_file_returns_multiple_chunks(max_chunks_per_e
     assert result["input_values"].shape[1] == chunk_samples
 
 
+def test_decode_and_normalize_long_file_decodes_once_then_slices_chunks():
+    """Long-file path decodes once and slices chunks in memory."""
+    # Arrange
+    chunk_sec = 8.192
+    target_sr = 16000
+    chunk_samples = int(chunk_sec * target_sr)
+    fake_data = torch.zeros(1, chunk_samples * 2)
+    fake_samples = MagicMock()
+    fake_samples.data = fake_data
+
+    fake_metadata = MagicMock()
+    fake_metadata.duration_seconds_from_header = 100.0
+
+    fake_decoder = MagicMock()
+    fake_decoder.metadata = fake_metadata
+    fake_decoder.get_samples_played_in_range.return_value = fake_samples
+
+    sample = (b"fake_mp3_bytes", "key", "https://example.com/shard.tar")
+
+    # Act
+    with patch("ups_challenge.dataloaders.base.AudioDecoder", return_value=fake_decoder):
+        result = decode_and_normalize(
+            sample,
+            chunk_sec=chunk_sec,
+            target_sr=target_sr,
+            max_chunks_per_example=4,
+        )
+
+    # Assert
+    assert result["input_values"].shape == (4, chunk_samples)
+    fake_decoder.get_samples_played_in_range.assert_called_once_with(0.0, 100.0)
+
+
 # -----------------------------------------------------------------------------
 # build_wds_dataset
 # -----------------------------------------------------------------------------
