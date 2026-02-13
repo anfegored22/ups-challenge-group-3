@@ -62,6 +62,35 @@ From the project root:
 python -m ups_challenge.examples.main
 ```
 
+### Running Wav2Vec2 Pretraining
+
+From the project root:
+
+```bash
+python -m ups_challenge.examples.contrastive_training \
+  --objective contrastive \
+  --batch_size 4 \
+  --num_epochs 1 \
+  --max_steps 100
+```
+
+With MLflow tracking enabled (required by the trainer when `mlflow_enabled=True`):
+
+```bash
+export MLFLOW_URI="https://your-mlflow-host"
+export MLFLOW_TRACKING_USERNAME="your_username"
+export MLFLOW_TRACKING_PASSWORD="your_password"
+
+python -m ups_challenge.examples.contrastive_training \
+  --objective contrastive \
+  --batch_size 4 \
+  --num_epochs 1 \
+  --max_steps 100
+```
+
+The trainer logs run parameters and step/epoch metrics such as loss components,
+learning rate, throughput, elapsed time, and (when CUDA is available) GPU memory.
+
 ## Requirements
 
 - `torch`
